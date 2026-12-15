@@ -91,6 +91,23 @@ extension NIST.FIPS.`197` {
             #expect(Field.inverse(0) == 0)
         }
 
+        @Test(arguments: [16, 24, 32])
+        func `blocks encrypted together equal each block encrypted alone`(_ count: Int) throws {
+            var generator = SystemRandomNumberGenerator()
+            let key = try Key((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+            for blocks in 0...9 {
+                let plaintext = (0..<(16 * blocks)).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+                var ciphertext = plaintext
+                var span = ciphertext.mutableSpan
+                key.encrypt(&span)
+                for block in 0..<blocks {
+                    let range = (16 * block)..<(16 * block + 16)
+                    #expect(Array(ciphertext[range]) == key.encrypt(Array(plaintext[range])))
+                    #expect(key.decrypt(Array(ciphertext[range])) == Array(plaintext[range]))
+                }
+            }
+        }
+
         @Test(arguments: [0, 15, 17, 23, 31, 33])
         func `a key of another length is refused`(_ count: Int) {
             #expect(throws: Error.keyLength(count)) { try Key([UInt8](repeating: 0, count: count)) }

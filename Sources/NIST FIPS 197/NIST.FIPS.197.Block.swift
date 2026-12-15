@@ -20,24 +20,9 @@ extension NIST.FIPS.`197` {
 }
 
 extension NIST.FIPS.`197`.Block {
-    mutating func substitute() {
-        for index in 0..<16 {
-            storage[index] = NIST.FIPS.`197`.Field.substitute(storage[index])
-        }
-    }
-
     mutating func inverseSubstitute() {
         for index in 0..<16 {
             storage[index] = NIST.FIPS.`197`.Field.inverseSubstitute(storage[index])
-        }
-    }
-
-    mutating func shiftRows() {
-        let state = storage
-        for row in 1..<4 {
-            for column in 0..<4 {
-                storage[row + 4 * column] = state[row + 4 * ((column + row) % 4)]
-            }
         }
     }
 
@@ -47,20 +32,6 @@ extension NIST.FIPS.`197`.Block {
             for column in 0..<4 {
                 storage[row + 4 * ((column + row) % 4)] = state[row + 4 * column]
             }
-        }
-    }
-
-    mutating func mixColumns() {
-        for column in 0..<4 {
-            let a0 = storage[4 * column]
-            let a1 = storage[4 * column + 1]
-            let a2 = storage[4 * column + 2]
-            let a3 = storage[4 * column + 3]
-            let all = a0 ^ a1 ^ a2 ^ a3
-            storage[4 * column] = a0 ^ all ^ NIST.FIPS.`197`.Field.double(a0 ^ a1)
-            storage[4 * column + 1] = a1 ^ all ^ NIST.FIPS.`197`.Field.double(a1 ^ a2)
-            storage[4 * column + 2] = a2 ^ all ^ NIST.FIPS.`197`.Field.double(a2 ^ a3)
-            storage[4 * column + 3] = a3 ^ all ^ NIST.FIPS.`197`.Field.double(a3 ^ a0)
         }
     }
 
