@@ -10,9 +10,8 @@ extension NIST.FIPS.`197` {
         }
 
         public init(_ bytes: [UInt8]) {
-            precondition(bytes.count == 16, "an AES block is 16 bytes")
             storage = InlineArray(repeating: 0)
-            for index in 0..<16 {
+            for index in 0..<min(16, bytes.count) {
                 storage[index] = bytes[index]
             }
         }
