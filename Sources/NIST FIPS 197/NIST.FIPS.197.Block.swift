@@ -5,10 +5,6 @@ extension NIST.FIPS.`197` {
         @usableFromInline
         var storage: InlineArray<16, UInt8>
 
-        public init() {
-            storage = InlineArray(repeating: 0)
-        }
-
         public init(_ bytes: [UInt8]) {
             storage = InlineArray(repeating: 0)
             for index in 0..<min(16, bytes.count) {
@@ -61,15 +57,5 @@ extension NIST.FIPS.`197`.Block {
             result.append(storage[index])
         }
         return result
-    }
-}
-
-extension NIST.FIPS.`197`.Block: Equatable {
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-        var difference: UInt8 = 0
-        for index in 0..<16 {
-            difference |= lhs.storage[index] ^ rhs.storage[index]
-        }
-        return difference == 0
     }
 }

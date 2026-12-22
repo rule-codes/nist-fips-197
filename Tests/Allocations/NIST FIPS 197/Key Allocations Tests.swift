@@ -15,15 +15,8 @@
         static let bytes: [UInt8] = Array(0..<16)
 
         @Test
-        func `Key.count reads the rounds`() {
-            Self.record("NIST.FIPS.`197`.Key.count", expected: 0) {
-                Benchmark.consume(Self.key.count)
-            }
-        }
-
-        @Test
         func `Key.encrypt(_:) of a block makes no allocation`() {
-            var block = NIST.FIPS.`197`.Block()
+            var block = NIST.FIPS.`197`.Block(Self.bytes)
             Self.record("NIST.FIPS.`197`.Key.encrypt(_: inout NIST.FIPS.`197`.Block)", expected: 0) {
                 Self.key.encrypt(&block)
             }
@@ -32,7 +25,7 @@
 
         @Test
         func `Key.decrypt(_:) of a block makes no allocation`() {
-            var block = NIST.FIPS.`197`.Block()
+            var block = NIST.FIPS.`197`.Block(Self.bytes)
             Self.record("NIST.FIPS.`197`.Key.decrypt(_: inout NIST.FIPS.`197`.Block)", expected: 0) {
                 Self.key.decrypt(&block)
             }

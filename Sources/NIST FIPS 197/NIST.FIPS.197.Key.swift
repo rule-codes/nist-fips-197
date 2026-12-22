@@ -54,10 +54,6 @@ extension NIST.FIPS.`197` {
 }
 
 extension NIST.FIPS.`197`.Key {
-    public var count: Int { (rounds - 6) * 4 }
-}
-
-extension NIST.FIPS.`197`.Key {
     static func substitute(_ word: UInt32) -> UInt32 {
         var result: UInt32 = 0
         for shift in stride(from: 24, through: 0, by: -8) {
