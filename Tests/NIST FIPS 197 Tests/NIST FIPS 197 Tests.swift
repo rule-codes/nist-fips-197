@@ -95,7 +95,7 @@ extension NIST.FIPS.`197` {
         func `blocks encrypted together equal each block encrypted alone`(_ count: Int) throws {
             var generator = SystemRandomNumberGenerator()
             let key = try Key((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
-            for blocks in 0...9 {
+            for blocks in Array(0...9) + [31, 32, 33, 65] {
                 let plaintext = (0..<(16 * blocks)).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
                 var ciphertext = plaintext
                 var span = ciphertext.mutableSpan

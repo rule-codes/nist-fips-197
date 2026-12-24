@@ -2,11 +2,9 @@ public import NIST_FIPS
 
 extension NIST.FIPS.`197` {
     public struct Key: Sendable {
-        @usableFromInline
         var schedule: InlineArray<60, UInt32>
 
-        @usableFromInline
-        var planes: InlineArray<120, NIST.FIPS.`197`.Plane>
+        var planes: InlineArray<120, UInt32>
 
         public let rounds: Int
 
@@ -33,21 +31,27 @@ extension NIST.FIPS.`197` {
                 }
                 schedule[index] = schedule[index - words] ^ word
             }
-            planes = InlineArray(repeating: NIST.FIPS.`197`.Plane())
+            planes = InlineArray(repeating: 0)
             for round in 0...rounds {
-                var columns = InlineArray<32, UInt32>(repeating: 0)
-                for index in 0..<32 {
-                    columns[index] = schedule[4 * round + index % 4].byteSwapped
-                }
-                let state = NIST.FIPS.`197`.State(columns: columns)
-                planes[8 * round] = state.p0
-                planes[8 * round + 1] = state.p1
-                planes[8 * round + 2] = state.p2
-                planes[8 * round + 3] = state.p3
-                planes[8 * round + 4] = state.p4
-                planes[8 * round + 5] = state.p5
-                planes[8 * round + 6] = state.p6
-                planes[8 * round + 7] = state.p7
+                var state = NIST.FIPS.`197`.State()
+                state.p0[0] = schedule[4 * round].byteSwapped
+                state.p1[0] = schedule[4 * round].byteSwapped
+                state.p2[0] = schedule[4 * round + 1].byteSwapped
+                state.p3[0] = schedule[4 * round + 1].byteSwapped
+                state.p4[0] = schedule[4 * round + 2].byteSwapped
+                state.p5[0] = schedule[4 * round + 2].byteSwapped
+                state.p6[0] = schedule[4 * round + 3].byteSwapped
+                state.p7[0] = schedule[4 * round + 3].byteSwapped
+                state.transpose(lanes: 1)
+                let times = round == rounds ? 0 : (4 - round % 4) % 4
+                planes[8 * round] = NIST.FIPS.`197`.State.shiftRows(state.p0[0], times: times)
+                planes[8 * round + 1] = NIST.FIPS.`197`.State.shiftRows(state.p1[0], times: times)
+                planes[8 * round + 2] = NIST.FIPS.`197`.State.shiftRows(state.p2[0], times: times)
+                planes[8 * round + 3] = NIST.FIPS.`197`.State.shiftRows(state.p3[0], times: times)
+                planes[8 * round + 4] = NIST.FIPS.`197`.State.shiftRows(state.p4[0], times: times)
+                planes[8 * round + 5] = NIST.FIPS.`197`.State.shiftRows(state.p5[0], times: times)
+                planes[8 * round + 6] = NIST.FIPS.`197`.State.shiftRows(state.p6[0], times: times)
+                planes[8 * round + 7] = NIST.FIPS.`197`.State.shiftRows(state.p7[0], times: times)
             }
         }
     }
@@ -80,31 +84,15 @@ extension NIST.FIPS.`197`.Key {
         encrypt(&span)
     }
 
-    @inlinable
     public func encrypt(_ blocks: inout MutableSpan<UInt8>) {
         precondition(blocks.count % 16 == 0, "AES encrypts whole blocks of 16 bytes")
-        var offset = 0
-        while offset < blocks.count {
-            let count = min(8, (blocks.count - offset) / 16)
-            var columns = InlineArray<32, UInt32>(repeating: 0)
-            for column in 0..<(4 * count) {
-                let index = offset + 4 * column
-                columns[column] =
-                    UInt32(blocks[index]) | UInt32(blocks[index + 1]) << 8
-                    | UInt32(blocks[index + 2]) << 16 | UInt32(blocks[index + 3]) << 24
-            }
-            var state = NIST.FIPS.`197`.State(columns: columns)
-            state.encrypt(planes, rounds: rounds)
-            columns = state.columns
-            for column in 0..<(4 * count) {
-                let index = offset + 4 * column
-                let word = columns[column]
-                blocks[index] = UInt8(truncatingIfNeeded: word)
-                blocks[index + 1] = UInt8(truncatingIfNeeded: word >> 8)
-                blocks[index + 2] = UInt8(truncatingIfNeeded: word >> 16)
-                blocks[index + 3] = UInt8(truncatingIfNeeded: word >> 24)
-            }
-            offset += 128
+        let size = 16 * NIST.FIPS.`197`.State.blocks
+        for offset in stride(from: 0, to: blocks.count, by: size) {
+            var batch = blocks._mutatingExtracting(offset..<min(offset + size, blocks.count))
+            var bytes = batch.mutableBytes
+            var state = NIST.FIPS.`197`.State(bytes.bytes)
+            state.encrypt(planes.span, rounds: rounds, lanes: (bytes.byteCount + 16) / 32)
+            state.write(to: &bytes)
         }
     }
 
