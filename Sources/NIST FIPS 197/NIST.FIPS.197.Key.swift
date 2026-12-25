@@ -109,14 +109,14 @@ extension NIST.FIPS.`197`.Key {
         add(round: 0, to: &block)
     }
 
-    public func encrypt(_ bytes: [UInt8]) -> [UInt8] {
-        var block = NIST.FIPS.`197`.Block(bytes)
+    public func encrypt(_ bytes: [UInt8]) throws(NIST.FIPS.`197`.Error) -> [UInt8] {
+        var block = try NIST.FIPS.`197`.Block(bytes)
         encrypt(&block)
         return block.bytes
     }
 
-    public func decrypt(_ bytes: [UInt8]) -> [UInt8] {
-        var block = NIST.FIPS.`197`.Block(bytes)
+    public func decrypt(_ bytes: [UInt8]) throws(NIST.FIPS.`197`.Error) -> [UInt8] {
+        var block = try NIST.FIPS.`197`.Block(bytes)
         decrypt(&block)
         return block.bytes
     }

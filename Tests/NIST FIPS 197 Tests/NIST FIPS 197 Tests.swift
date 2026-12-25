@@ -45,13 +45,13 @@ extension NIST.FIPS.`197` {
         @Test(arguments: vectors)
         func `the cipher gives the standard's ciphertext`(_ vector: Vector) throws {
             let key = try Key(hex(vector.key))
-            #expect(key.encrypt(hex(vector.plaintext)) == hex(vector.ciphertext))
+            #expect(try key.encrypt(hex(vector.plaintext)) == hex(vector.ciphertext))
         }
 
         @Test(arguments: vectors)
         func `the inverse cipher gives the standard's plaintext`(_ vector: Vector) throws {
             let key = try Key(hex(vector.key))
-            #expect(key.decrypt(hex(vector.ciphertext)) == hex(vector.plaintext))
+            #expect(try key.decrypt(hex(vector.ciphertext)) == hex(vector.plaintext))
         }
 
         @Test
@@ -102,8 +102,8 @@ extension NIST.FIPS.`197` {
                 key.encrypt(&span)
                 for block in 0..<blocks {
                     let range = (16 * block)..<(16 * block + 16)
-                    #expect(Array(ciphertext[range]) == key.encrypt(Array(plaintext[range])))
-                    #expect(key.decrypt(Array(ciphertext[range])) == Array(plaintext[range]))
+                    #expect(try Array(ciphertext[range]) == key.encrypt(Array(plaintext[range])))
+                    #expect(try key.decrypt(Array(ciphertext[range])) == Array(plaintext[range]))
                 }
             }
         }
@@ -111,6 +111,18 @@ extension NIST.FIPS.`197` {
         @Test(arguments: [0, 15, 17, 23, 31, 33])
         func `a key of another length is refused`(_ count: Int) {
             #expect(throws: Error.keyLength(count)) { try Key([UInt8](repeating: 0, count: count)) }
+        }
+
+        @Test(arguments: [0, 15, 17, 32])
+        func `a block of another length is not encrypted`(_ count: Int) throws {
+            let key = try Key([UInt8](repeating: 0, count: 16))
+            #expect(throws: Error.blockLength(count)) { try key.encrypt([UInt8](repeating: 0, count: count)) }
+        }
+
+        @Test(arguments: [0, 15, 17, 32])
+        func `a block of another length is not decrypted`(_ count: Int) throws {
+            let key = try Key([UInt8](repeating: 0, count: 16))
+            #expect(throws: Error.blockLength(count)) { try key.decrypt([UInt8](repeating: 0, count: count)) }
         }
     }
 }

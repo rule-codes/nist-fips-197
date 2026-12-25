@@ -5,9 +5,12 @@ extension NIST.FIPS.`197` {
         @usableFromInline
         var storage: InlineArray<16, UInt8>
 
-        public init(_ bytes: [UInt8]) {
+        public init(_ bytes: [UInt8]) throws(NIST.FIPS.`197`.Error) {
+            guard bytes.count == 16 else {
+                throw .blockLength(bytes.count)
+            }
             storage = InlineArray(repeating: 0)
-            for index in 0..<min(16, bytes.count) {
+            for index in 0..<16 {
                 storage[index] = bytes[index]
             }
         }
