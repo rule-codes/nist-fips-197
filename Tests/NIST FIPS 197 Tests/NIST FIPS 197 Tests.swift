@@ -58,14 +58,14 @@ extension NIST.FIPS.`197` {
         func `the key expansion of Appendix A ends in the standard's last round keys`() throws {
             let aes128 = try Key(hex("2b7e151628aed2a6abf7158809cf4f3c"))
             #expect(aes128.rounds == 10)
-            #expect(aes128.schedule[40] == 0xd014_f9a8)
-            #expect(aes128.schedule[43] == 0xb663_0ca6)
+            #expect(unsafe aes128.storage.schedule[40] == 0xd014_f9a8)
+            #expect(unsafe aes128.storage.schedule[43] == 0xb663_0ca6)
             let aes192 = try Key(hex("8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b"))
             #expect(aes192.rounds == 12)
-            #expect(aes192.schedule[51] == 0x0100_2202)
+            #expect(unsafe aes192.storage.schedule[51] == 0x0100_2202)
             let aes256 = try Key(hex("603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4"))
             #expect(aes256.rounds == 14)
-            #expect(aes256.schedule[59] == 0x706c_631e)
+            #expect(unsafe aes256.storage.schedule[59] == 0x706c_631e)
         }
 
         @Test

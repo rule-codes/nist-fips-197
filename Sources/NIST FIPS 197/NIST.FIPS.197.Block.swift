@@ -1,7 +1,7 @@
 public import NIST_FIPS
 
 extension NIST.FIPS.`197` {
-    public struct Block: Sendable {
+    public struct Block: Sendable, BitwiseCopyable {
         @usableFromInline
         var first: UInt64
 

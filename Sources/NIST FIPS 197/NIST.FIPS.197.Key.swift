@@ -1,80 +1,31 @@
+internal import CPU
 public import NIST_FIPS
 
 extension NIST.FIPS.`197` {
     public struct Key: Sendable {
-        var schedule: InlineArray<60, UInt32>
-
-        var planes: InlineArray<15, InlineArray<8, UInt32>>
+        let storage: Storage
 
         public let rounds: Int
 
         public init(_ bytes: [UInt8]) throws(NIST.FIPS.`197`.Error) {
-            schedule = InlineArray(repeating: 0)
-            planes = InlineArray(repeating: InlineArray(repeating: 0))
+            let storage = Storage()
+            self.storage = storage
             switch bytes.count {
             case 16:
                 rounds = 10
-                expand(bytes, words: 4, rounds: 10)
+                storage.expand(bytes, words: 4, rounds: 10)
 
             case 24:
                 rounds = 12
-                expand(bytes, words: 6, rounds: 12)
+                storage.expand(bytes, words: 6, rounds: 12)
 
             case 32:
                 rounds = 14
-                expand(bytes, words: 8, rounds: 14)
+                storage.expand(bytes, words: 8, rounds: 14)
 
             default:
                 throw .keyLength(bytes.count)
             }
-        }
-    }
-}
-
-extension NIST.FIPS.`197`.Key {
-    private mutating func expand(_ bytes: [UInt8], words: Int, rounds: Int) {
-        var window = InlineArray<8, UInt32>(repeating: 0)
-        for index in 0..<32 {
-            guard index < bytes.count else { break }
-            window[index / 4] = window[index / 4] << 8 | UInt32(bytes[index])
-        }
-        var constant: UInt8 = 0x01
-        var word: UInt32 = 0
-        for index in 0..<(4 * (rounds + 1)) {
-            if index >= words {
-                if index % words == 0 {
-                    word = Self.substitute((word << 8) | (word >> 24)) ^ (UInt32(constant) << 24)
-                    constant = NIST.FIPS.`197`.Field.double(constant)
-                } else if words > 6, index % words == 4 {
-                    word = Self.substitute(word)
-                }
-                window[index % words] ^= word
-            }
-            word = window[index % words]
-            schedule[index] = word
-        }
-        for round in 0...rounds {
-            var state = NIST.FIPS.`197`.State()
-            state.p0[0] = schedule[4 * round].byteSwapped
-            state.p1[0] = schedule[4 * round].byteSwapped
-            state.p2[0] = schedule[4 * round + 1].byteSwapped
-            state.p3[0] = schedule[4 * round + 1].byteSwapped
-            state.p4[0] = schedule[4 * round + 2].byteSwapped
-            state.p5[0] = schedule[4 * round + 2].byteSwapped
-            state.p6[0] = schedule[4 * round + 3].byteSwapped
-            state.p7[0] = schedule[4 * round + 3].byteSwapped
-            state.transpose(lanes: 1)
-            let times = round == rounds ? 0 : (4 - round % 4) % 4
-            planes[round] = [
-                NIST.FIPS.`197`.State.shiftRows(state.p0[0], times: times),
-                NIST.FIPS.`197`.State.shiftRows(state.p1[0], times: times),
-                NIST.FIPS.`197`.State.shiftRows(state.p2[0], times: times),
-                NIST.FIPS.`197`.State.shiftRows(state.p3[0], times: times),
-                NIST.FIPS.`197`.State.shiftRows(state.p4[0], times: times),
-                NIST.FIPS.`197`.State.shiftRows(state.p5[0], times: times),
-                NIST.FIPS.`197`.State.shiftRows(state.p6[0], times: times),
-                NIST.FIPS.`197`.State.shiftRows(state.p7[0], times: times),
-            ]
         }
     }
 }
@@ -118,7 +69,7 @@ extension NIST.FIPS.`197`.Key {
 
     func encrypt(_ state: inout NIST.FIPS.`197`.State, lanes: Int) {
         state.transpose(lanes: lanes)
-        let keys = planes.span
+        let keys = unsafe storage.planes.span
         for round in keys.indices {
             if round > 0 {
                 state.substitute(lanes: lanes)

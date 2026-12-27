@@ -65,7 +65,7 @@ extension NIST.FIPS.`197`.Inverse {
                 inverseSubstitute()
             }
             for column in 0..<4 {
-                let word = key.schedule[4 * round + column]
+                let word = unsafe key.storage.schedule[4 * round + column]
                 bytes[4 * column] ^= UInt8(truncatingIfNeeded: word >> 24)
                 bytes[4 * column + 1] ^= UInt8(truncatingIfNeeded: word >> 16)
                 bytes[4 * column + 2] ^= UInt8(truncatingIfNeeded: word >> 8)
