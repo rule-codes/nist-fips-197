@@ -34,9 +34,9 @@
 
         @Test
         func `Key.encrypt(_:) of a span makes no allocation`() {
-            var storage = InlineArray<16, UInt8>(repeating: 0)
+            var storage = InlineArray<33, NIST.FIPS.`197`.Block>(repeating: NIST.FIPS.`197`.Block(0))
             var span = storage.mutableSpan
-            Self.record("NIST.FIPS.`197`.Key.encrypt(_: inout MutableSpan<UInt8>)", expected: 0) {
+            Self.record("NIST.FIPS.`197`.Key.encrypt(_: inout MutableSpan<NIST.FIPS.`197`.Block>)", expected: 0) {
                 Self.key.encrypt(&span)
             }
         }

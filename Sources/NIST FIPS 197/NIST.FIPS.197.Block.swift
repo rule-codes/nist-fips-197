@@ -3,62 +3,65 @@ public import NIST_FIPS
 extension NIST.FIPS.`197` {
     public struct Block: Sendable {
         @usableFromInline
-        var storage: InlineArray<16, UInt8>
+        var first: UInt64
+
+        @usableFromInline
+        var second: UInt64
 
         public init(_ bytes: [UInt8]) throws(NIST.FIPS.`197`.Error) {
             guard bytes.count == 16 else {
                 throw .blockLength(bytes.count)
             }
-            storage = InlineArray(repeating: 0)
-            for index in 0..<16 {
-                storage[index] = bytes[index]
+            var bits: UInt128 = 0
+            for byte in bytes {
+                bits = bits << 8 | UInt128(byte)
             }
+            self.init(bits)
+        }
+
+        @inlinable
+        public init(_ bits: UInt128) {
+            first = UInt64(truncatingIfNeeded: bits >> 64).byteSwapped
+            second = UInt64(truncatingIfNeeded: bits).byteSwapped
         }
     }
 }
 
 extension NIST.FIPS.`197`.Block {
-    mutating func inverseSubstitute() {
-        for index in 0..<16 {
-            storage[index] = NIST.FIPS.`197`.Field.inverseSubstitute(storage[index])
-        }
+    @inline(__always)
+    init(_ columns: InlineArray<4, UInt32>) {
+        first = UInt64(columns[1]) << 32 | UInt64(columns[0])
+        second = UInt64(columns[3]) << 32 | UInt64(columns[2])
     }
 
-    mutating func inverseShiftRows() {
-        let state = storage
-        for row in 1..<4 {
-            for column in 0..<4 {
-                storage[row + 4 * ((column + row) % 4)] = state[row + 4 * column]
-            }
-        }
-    }
-
-    mutating func inverseMixColumns() {
-        for column in 0..<4 {
-            let a0 = storage[4 * column]
-            let a1 = storage[4 * column + 1]
-            let a2 = storage[4 * column + 2]
-            let a3 = storage[4 * column + 3]
-            let field = NIST.FIPS.`197`.Field.self
-            storage[4 * column] =
-                field.multiply(a0, 0x0e) ^ field.multiply(a1, 0x0b) ^ field.multiply(a2, 0x0d) ^ field.multiply(a3, 0x09)
-            storage[4 * column + 1] =
-                field.multiply(a0, 0x09) ^ field.multiply(a1, 0x0e) ^ field.multiply(a2, 0x0b) ^ field.multiply(a3, 0x0d)
-            storage[4 * column + 2] =
-                field.multiply(a0, 0x0d) ^ field.multiply(a1, 0x09) ^ field.multiply(a2, 0x0e) ^ field.multiply(a3, 0x0b)
-            storage[4 * column + 3] =
-                field.multiply(a0, 0x0b) ^ field.multiply(a1, 0x0d) ^ field.multiply(a2, 0x09) ^ field.multiply(a3, 0x0e)
+    var columns: InlineArray<4, UInt32> {
+        @inline(__always)
+        get {
+            [
+                UInt32(truncatingIfNeeded: first),
+                UInt32(truncatingIfNeeded: first >> 32),
+                UInt32(truncatingIfNeeded: second),
+                UInt32(truncatingIfNeeded: second >> 32),
+            ]
         }
     }
 }
 
 extension NIST.FIPS.`197`.Block {
     public var bytes: [UInt8] {
+        let bits = UInt128(self)
         var result: [UInt8] = []
         result.reserveCapacity(16)
         for index in 0..<16 {
-            result.append(storage[index])
+            result.append(UInt8(truncatingIfNeeded: bits >> UInt128(120 - 8 * index)))
         }
         return result
+    }
+}
+
+extension UInt128 {
+    @inlinable
+    public init(_ block: NIST.FIPS.`197`.Block) {
+        self = UInt128(block.first.byteSwapped) << 64 | UInt128(block.second.byteSwapped)
     }
 }

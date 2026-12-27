@@ -96,16 +96,23 @@ extension NIST.FIPS.`197` {
             var generator = SystemRandomNumberGenerator()
             let key = try Key((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
             for blocks in Array(0...9) + [31, 32, 33, 65] {
-                let plaintext = (0..<(16 * blocks)).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+                let plaintext = (0..<blocks).map { _ in Block(UInt128.random(in: .min ... .max, using: &generator)) }
                 var ciphertext = plaintext
                 var span = ciphertext.mutableSpan
                 key.encrypt(&span)
                 for block in 0..<blocks {
-                    let range = (16 * block)..<(16 * block + 16)
-                    #expect(try Array(ciphertext[range]) == key.encrypt(Array(plaintext[range])))
-                    #expect(try key.decrypt(Array(ciphertext[range])) == Array(plaintext[range]))
+                    #expect(try ciphertext[block].bytes == key.encrypt(plaintext[block].bytes))
+                    #expect(try key.decrypt(ciphertext[block].bytes) == plaintext[block].bytes)
                 }
             }
+        }
+
+        @Test
+        func `a block holds the bits of its bytes, the first byte the most significant`() throws {
+            let bits: UInt128 = 0x0011_2233_4455_6677_8899_aabb_ccdd_eeff
+            let bytes = hex("00112233445566778899aabbccddeeff")
+            #expect(Block(bits).bytes == bytes)
+            #expect(try UInt128(Block(bytes)) == bits)
         }
 
         @Test(arguments: [0, 15, 17, 23, 31, 33])

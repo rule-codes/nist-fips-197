@@ -29,38 +29,35 @@ extension NIST.FIPS.`197` {
 }
 
 extension NIST.FIPS.`197`.State {
-    static let blocks = 32
-
-    init(_ blocks: RawSpan) {
-        self.init()
-        for lane in 0..<((blocks.byteCount + 16) / 32) {
-            let first = 32 * lane
-            p0[lane] = blocks.load(fromByteOffset: first, as: UInt32.self, .littleEndian)
-            p2[lane] = blocks.load(fromByteOffset: first + 4, as: UInt32.self, .littleEndian)
-            p4[lane] = blocks.load(fromByteOffset: first + 8, as: UInt32.self, .littleEndian)
-            p6[lane] = blocks.load(fromByteOffset: first + 12, as: UInt32.self, .littleEndian)
-            let second = first + 16
-            guard second < blocks.byteCount else { return }
-            p1[lane] = blocks.load(fromByteOffset: second, as: UInt32.self, .littleEndian)
-            p3[lane] = blocks.load(fromByteOffset: second + 4, as: UInt32.self, .littleEndian)
-            p5[lane] = blocks.load(fromByteOffset: second + 8, as: UInt32.self, .littleEndian)
-            p7[lane] = blocks.load(fromByteOffset: second + 12, as: UInt32.self, .littleEndian)
+    @inline(__always)
+    mutating func load(_ blocks: borrowing MutableSpan<NIST.FIPS.`197`.Block>, from start: Int) {
+        for lane in 0..<16 {
+            let even = start &+ 2 * lane
+            guard even >= 0, even < blocks.count else { return }
+            let first = blocks[even].columns
+            p0[lane] = first[0]
+            p2[lane] = first[1]
+            p4[lane] = first[2]
+            p6[lane] = first[3]
+            let odd = even + 1
+            guard odd < blocks.count else { return }
+            let second = blocks[odd].columns
+            p1[lane] = second[0]
+            p3[lane] = second[1]
+            p5[lane] = second[2]
+            p7[lane] = second[3]
         }
     }
 
-    func write(to blocks: inout MutableRawSpan) {
-        for lane in 0..<((blocks.byteCount + 16) / 32) {
-            let first = 32 * lane
-            blocks.storeBytes(of: p0[lane], toByteOffset: first, as: UInt32.self, .littleEndian)
-            blocks.storeBytes(of: p2[lane], toByteOffset: first + 4, as: UInt32.self, .littleEndian)
-            blocks.storeBytes(of: p4[lane], toByteOffset: first + 8, as: UInt32.self, .littleEndian)
-            blocks.storeBytes(of: p6[lane], toByteOffset: first + 12, as: UInt32.self, .littleEndian)
-            let second = first + 16
-            guard second < blocks.byteCount else { return }
-            blocks.storeBytes(of: p1[lane], toByteOffset: second, as: UInt32.self, .littleEndian)
-            blocks.storeBytes(of: p3[lane], toByteOffset: second + 4, as: UInt32.self, .littleEndian)
-            blocks.storeBytes(of: p5[lane], toByteOffset: second + 8, as: UInt32.self, .littleEndian)
-            blocks.storeBytes(of: p7[lane], toByteOffset: second + 12, as: UInt32.self, .littleEndian)
+    @inline(__always)
+    func write(to blocks: inout MutableSpan<NIST.FIPS.`197`.Block>, from start: Int) {
+        for lane in 0..<16 {
+            let even = start &+ 2 * lane
+            guard even >= 0, even < blocks.count else { return }
+            blocks[even] = NIST.FIPS.`197`.Block([p0[lane], p2[lane], p4[lane], p6[lane]])
+            let odd = even + 1
+            guard odd < blocks.count else { return }
+            blocks[odd] = NIST.FIPS.`197`.Block([p1[lane], p3[lane], p5[lane], p7[lane]])
         }
     }
 
@@ -109,16 +106,16 @@ extension NIST.FIPS.`197`.State {
 
 extension NIST.FIPS.`197`.State {
     @inline(never)
-    mutating func add(_ key: Span<UInt32>, round: Int, lanes: Int) {
+    mutating func add(_ key: InlineArray<8, UInt32>, lanes: Int) {
         precondition(lanes <= 16)
-        let k0 = key[8 * round]
-        let k1 = key[8 * round + 1]
-        let k2 = key[8 * round + 2]
-        let k3 = key[8 * round + 3]
-        let k4 = key[8 * round + 4]
-        let k5 = key[8 * round + 5]
-        let k6 = key[8 * round + 6]
-        let k7 = key[8 * round + 7]
+        let k0 = key[0]
+        let k1 = key[1]
+        let k2 = key[2]
+        let k3 = key[3]
+        let k4 = key[4]
+        let k5 = key[5]
+        let k6 = key[6]
+        let k7 = key[7]
         for lane in 0..<lanes {
             p0[lane] ^= k0
             p1[lane] ^= k1
@@ -330,7 +327,7 @@ extension NIST.FIPS.`197`.State {
         let turned = down | plane &<< (32 - 8 * rows)
         let distance = 2 * (columns % 4)
         guard distance > 0 else { return turned }
-        let mask: UInt32 = (0xFF >> distance) * 0x0101_0101
+        let mask = UInt32(UInt8.max >> distance) * 0x0101_0101
         let right = (turned &>> distance) & mask
         let left = (turned &<< (8 - distance)) & ~mask
         return right | left
@@ -367,19 +364,5 @@ extension NIST.FIPS.`197`.State {
         let right = (plane &>> 4) & 0x0F00_0F00
         let left = (plane &<< 4) & 0xF000_F000
         return plane & 0x00FF_00FF | right | left
-    }
-
-    mutating func encrypt(_ key: Span<UInt32>, rounds: Int, lanes: Int) {
-        transpose(lanes: lanes)
-        add(key, round: 0, lanes: lanes)
-        for round in 1..<rounds {
-            substitute(lanes: lanes)
-            mixColumns(shiftedBy: round % 4, lanes: lanes)
-            add(key, round: round, lanes: lanes)
-        }
-        substitute(lanes: lanes)
-        if rounds % 4 == 2 { shiftRowsTwice(lanes: lanes) }
-        add(key, round: rounds, lanes: lanes)
-        transpose(lanes: lanes)
     }
 }
