@@ -30,7 +30,8 @@ let package = Package(
             name: "NIST FIPS 197 Tests",
             dependencies: [
                 .target(name: "NIST FIPS 197")
-            ]
+            ],
+            exclude: ["Fixtures"]
         ),
     ],
     swiftLanguageModes: [.v6]
