@@ -65,3 +65,18 @@ extension UInt128 {
         self = UInt128(block.first.byteSwapped) << 64 | UInt128(block.second.byteSwapped)
     }
 }
+
+extension NIST.FIPS.`197`.Block: Equatable {
+    @inlinable
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        ((lhs.first ^ rhs.first) | (lhs.second ^ rhs.second)) == 0
+    }
+}
+
+extension NIST.FIPS.`197`.Block: Hashable {
+    @inlinable
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(first)
+        hasher.combine(second)
+    }
+}

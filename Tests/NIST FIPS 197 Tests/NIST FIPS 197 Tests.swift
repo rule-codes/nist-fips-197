@@ -115,6 +115,14 @@ extension NIST.FIPS.`197` {
             #expect(try UInt128(Block(bytes)) == bits)
         }
 
+        @Test(arguments: 0..<128)
+        func `blocks that differ in one bit are unequal`(_ bit: Int) {
+            let bits: UInt128 = 0x0011_2233_4455_6677_8899_aabb_ccdd_eeff
+            #expect(Block(bits) == Block(bits))
+            #expect(Block(bits).hashValue == Block(bits).hashValue)
+            #expect(Block(bits) != Block(bits ^ (1 << UInt128(bit))))
+        }
+
         @Test(arguments: [0, 15, 17, 23, 31, 33])
         func `a key of another length is refused`(_ count: Int) {
             #expect(throws: Error.keyLength(count)) { try Key([UInt8](repeating: 0, count: count)) }
