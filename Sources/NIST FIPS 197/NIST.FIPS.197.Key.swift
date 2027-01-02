@@ -8,6 +8,7 @@ extension NIST.FIPS.`197` {
         public let rounds: Int
 
         public init(_ bytes: [UInt8]) throws(NIST.FIPS.`197`.Error) {
+            CPU.Secret.mark(bytes.span.bytes)
             let storage = Storage()
             self.storage = storage
             switch bytes.count {
